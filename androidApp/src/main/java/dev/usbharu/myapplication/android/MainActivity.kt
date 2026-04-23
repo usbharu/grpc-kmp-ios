@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -130,7 +132,7 @@ fun TasksScreen() {
             )
 
             SectionHeader("Unary")
-            FlowRow {
+            BtnRow {
                 TextBtn("CreateTask") { viewModel.createSampleTask() }
                 TextBtn("GetTask(last)", enabled = state.lastTask != null) {
                     state.lastTask?.id?.let { viewModel.getTask(it) }
@@ -144,7 +146,7 @@ fun TasksScreen() {
             if (state.lastTask != null) {
                 SectionHeader("Update last task")
                 LabelRow("Status")
-                FlowRow {
+            BtnRow {
                     statuses.forEach { s ->
                         TextBtn(AndroidTasksViewModel.labelOf(s)) {
                             state.lastTask?.id?.let { viewModel.updateStatus(it, s) }
@@ -152,14 +154,14 @@ fun TasksScreen() {
                     }
                 }
                 LabelRow("Priority")
-                FlowRow {
+            BtnRow {
                     priorities.forEach { p ->
                         TextBtn(AndroidTasksViewModel.labelOf(p)) {
                             state.lastTask?.id?.let { viewModel.updatePriority(it, p) }
                         }
                     }
                 }
-                FlowRow {
+            BtnRow {
                     TextBtn("Title → Renamed") {
                         state.lastTask?.id?.let {
                             viewModel.updateTitle(it, "Renamed ${Random.nextInt(10, 100)}")
@@ -174,18 +176,18 @@ fun TasksScreen() {
             SectionHeader("ListTasks (server streaming)")
             TextBtn("Refresh (no filter)") { viewModel.refresh() }
             LabelRow("by status")
-            FlowRow {
+            BtnRow {
                 statuses.forEach { s ->
                     TextBtn(AndroidTasksViewModel.labelOf(s)) { viewModel.listByStatus(s) }
                 }
             }
             LabelRow("by priority")
-            FlowRow {
+            BtnRow {
                 priorities.forEach { p ->
                     TextBtn(AndroidTasksViewModel.labelOf(p)) { viewModel.listByPriority(p) }
                 }
             }
-            FlowRow {
+            BtnRow {
                 TextBtn("tag=android") { viewModel.listByTag("android") }
                 TextBtn("tag=bulk") { viewModel.listByTag("bulk") }
                 TextBtn("tag=sample") { viewModel.listByTag("sample") }
@@ -255,11 +257,12 @@ private fun TextBtn(label: String, enabled: Boolean = true, onClick: () -> Unit)
     OutlinedButton(onClick = onClick, enabled = enabled) { Text(label, fontSize = 13.sp) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FlowRow(content: @Composable () -> Unit) {
-    Row(
+private fun BtnRow(content: @Composable () -> Unit) {
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxWidth(),
     ) { content() }
 }
