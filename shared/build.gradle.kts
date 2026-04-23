@@ -2,10 +2,12 @@
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKmpLibrary)
-    alias(libs.plugins.kotlinxRpc)
+    alias(libs.plugins.kmpGrpc)
 }
 
 kotlin {
+    applyDefaultHierarchyTemplate()
+
     listOf(
         iosArm64(),
         iosSimulatorArm64()
@@ -28,20 +30,20 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(libs.kotlinxRpc.grpcCore)
-            api(libs.kotlinxRpc.grpcClient)
-            api(libs.kotlinxRpc.protobufCore)
+            api(libs.kmpGrpc.core)
             api(libs.kotlinx.coroutinesCore)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
-        androidMain.dependencies {
-            api(libs.grpc.okhttp)
-        }
     }
 }
 
-rpc {
-    protoc()
+kmpGrpc {
+    common()
+    jvm()
+    android()
+    native()
+    includeWellKnownTypes = false
+    protoSourceFolders = project.files("src/commonMain/proto")
 }

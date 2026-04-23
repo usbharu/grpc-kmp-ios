@@ -9,6 +9,7 @@ import io.ktor.server.routing.*
 import kotlinx.rpc.grpc.ktor.server.grpc
 import kotlinx.rpc.registerService
 
+const val SERVER_PORT = 8080
 const val GRPC_PORT = 9090
 
 fun main() {
@@ -27,9 +28,7 @@ fun Application.module() {
 
     routing {
         get("/") {
-            call.respondText(
-                "Ktor: ${Greeting().greet()} — gRPC TaskService on :$GRPC_PORT"
-            )
+            call.respondText("Ktor gRPC TaskService on :$GRPC_PORT")
         }
         get("/health") {
             call.respondText("OK")

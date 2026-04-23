@@ -39,11 +39,11 @@ final class TasksViewModelWrapper: ObservableObject {
         guard let id = state.lastTask?.id else { return }
         viewModel.getTask(id: id)
     }
-    func updateStatus(_ status: Status) {
+    func updateStatus(_ status: TasksStatus) {
         guard let id = state.lastTask?.id else { return }
         viewModel.updateStatus(id: id, status: status)
     }
-    func updatePriority(_ priority: Priority) {
+    func updatePriority(_ priority: TasksPriority) {
         guard let id = state.lastTask?.id else { return }
         viewModel.updatePriority(id: id, priority: priority)
     }
@@ -56,8 +56,8 @@ final class TasksViewModelWrapper: ObservableObject {
         viewModel.updateTags(id: id, tags: tags)
     }
     func deleteTask(_ id: String) { viewModel.deleteTask(id: id) }
-    func listByStatus(_ status: Status) { viewModel.listByStatus(status: status) }
-    func listByPriority(_ priority: Priority) { viewModel.listByPriority(priority: priority) }
+    func listByStatus(_ status: TasksStatus) { viewModel.listByStatus(status: status) }
+    func listByPriority(_ priority: TasksPriority) { viewModel.listByPriority(priority: priority) }
     func listByTag(_ tag: String) { viewModel.listByTag(tag: tag) }
     func bulkCreate() { viewModel.bulkCreateSamples(count: 3) }
     func toggleWatching() { viewModel.toggleWatching() }
@@ -161,7 +161,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Status").font(.caption)
                 HStack {
-                    ForEach(Array(TaskLabels.shared.statuses), id: \.self) { s in
+                    ForEach(Array(TaskLabels.shared.statuses.enumerated()), id: \.offset) { _, s in
                         Button(TaskLabels.shared.label(status: s)) { vm.updateStatus(s) }
                     }
                 }.buttonStyle(.bordered)
@@ -169,7 +169,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Priority").font(.caption)
                 HStack {
-                    ForEach(Array(TaskLabels.shared.priorities), id: \.self) { p in
+                    ForEach(Array(TaskLabels.shared.priorities.enumerated()), id: \.offset) { _, p in
                         Button(TaskLabels.shared.label(priority: p)) { vm.updatePriority(p) }
                     }
                 }.buttonStyle(.bordered)
@@ -188,7 +188,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("by status").font(.caption)
                 HStack {
-                    ForEach(Array(TaskLabels.shared.statuses), id: \.self) { s in
+                    ForEach(Array(TaskLabels.shared.statuses.enumerated()), id: \.offset) { _, s in
                         Button(TaskLabels.shared.label(status: s)) { vm.listByStatus(s) }
                     }
                 }.buttonStyle(.bordered)
@@ -196,7 +196,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("by priority").font(.caption)
                 HStack {
-                    ForEach(Array(TaskLabels.shared.priorities), id: \.self) { p in
+                    ForEach(Array(TaskLabels.shared.priorities.enumerated()), id: \.offset) { _, p in
                         Button(TaskLabels.shared.label(priority: p)) { vm.listByPriority(p) }
                     }
                 }.buttonStyle(.bordered)
@@ -231,8 +231,8 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(TaskLabels.shared.summary(task: task)).font(.subheadline)
                         Text(String(task.id.prefix(8)) + "…").font(.caption2).foregroundColor(.secondary)
-                        if !task.tags.isEmpty {
-                            Text("tags: \(task.tags.joined(separator: ", "))")
+                        if !task.tagsList.isEmpty {
+                            Text("tags: \(task.tagsList.joined(separator: ", "))")
                                 .font(.caption2).foregroundColor(.secondary)
                         }
                     }

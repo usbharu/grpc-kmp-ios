@@ -1,53 +1,50 @@
 package dev.usbharu.myapplication.client
 
-import dev.usbharu.myapplication.tasks.Priority
-import dev.usbharu.myapplication.tasks.Status
-import dev.usbharu.myapplication.tasks.Task
-import dev.usbharu.myapplication.tasks.TaskEvent
+import dev.usbharu.myapplication.tasks.Tasks
 
 object TaskLabels {
-    val priorities: List<Priority> = listOf(
-        Priority.PRIORITY_LOW,
-        Priority.PRIORITY_MEDIUM,
-        Priority.PRIORITY_HIGH,
-        Priority.PRIORITY_URGENT,
+    val priorities: List<Tasks.Priority> = listOf(
+        Tasks.Priority.PriorityLow,
+        Tasks.Priority.PriorityMedium,
+        Tasks.Priority.PriorityHigh,
+        Tasks.Priority.PriorityUrgent,
     )
 
-    val statuses: List<Status> = listOf(
-        Status.STATUS_TODO,
-        Status.STATUS_IN_PROGRESS,
-        Status.STATUS_DONE,
-        Status.STATUS_ARCHIVED,
+    val statuses: List<Tasks.Status> = listOf(
+        Tasks.Status.StatusTodo,
+        Tasks.Status.StatusInProgress,
+        Tasks.Status.StatusDone,
+        Tasks.Status.StatusArchived,
     )
 
-    fun label(priority: Priority): String = when (priority) {
-        Priority.PRIORITY_UNSPECIFIED -> "UNSPECIFIED"
-        Priority.PRIORITY_LOW -> "LOW"
-        Priority.PRIORITY_MEDIUM -> "MEDIUM"
-        Priority.PRIORITY_HIGH -> "HIGH"
-        Priority.PRIORITY_URGENT -> "URGENT"
-        is Priority.UNRECOGNIZED -> "UNRECOGNIZED(${priority.number})"
+    fun label(priority: Tasks.Priority): String = when (priority) {
+        Tasks.Priority.PriorityUnspecified -> "UNSPECIFIED"
+        Tasks.Priority.PriorityLow -> "LOW"
+        Tasks.Priority.PriorityMedium -> "MEDIUM"
+        Tasks.Priority.PriorityHigh -> "HIGH"
+        Tasks.Priority.PriorityUrgent -> "URGENT"
+        else -> "UNRECOGNIZED(${priority.number})"
     }
 
-    fun label(status: Status): String = when (status) {
-        Status.STATUS_UNSPECIFIED -> "UNSPECIFIED"
-        Status.STATUS_TODO -> "TODO"
-        Status.STATUS_IN_PROGRESS -> "IN_PROGRESS"
-        Status.STATUS_DONE -> "DONE"
-        Status.STATUS_ARCHIVED -> "ARCHIVED"
-        is Status.UNRECOGNIZED -> "UNRECOGNIZED(${status.number})"
+    fun label(status: Tasks.Status): String = when (status) {
+        Tasks.Status.StatusUnspecified -> "UNSPECIFIED"
+        Tasks.Status.StatusTodo -> "TODO"
+        Tasks.Status.StatusInProgress -> "IN_PROGRESS"
+        Tasks.Status.StatusDone -> "DONE"
+        Tasks.Status.StatusArchived -> "ARCHIVED"
+        else -> "UNRECOGNIZED(${status.number})"
     }
 
-    fun summary(task: Task): String =
+    fun summary(task: Tasks.Task): String =
         "[${label(task.status)}|${label(task.priority)}] ${task.title}"
 
-    fun summary(event: TaskEvent): String {
-        val when_ = event.atMillis
+    fun summary(event: Tasks.TaskEvent): String {
+        val at = event.atMillis
         return when (val e = event.event) {
-            is TaskEvent.Event.Created -> "[$when_] CREATED ${e.value.id.take(8)}… ${e.value.title}"
-            is TaskEvent.Event.Updated -> "[$when_] UPDATED ${e.value.id.take(8)}… ${e.value.title}"
-            is TaskEvent.Event.DeletedId -> "[$when_] DELETED ${e.value.take(8)}…"
-            null -> "[$when_] <empty>"
+            is Tasks.TaskEvent.Event.Created -> "[$at] CREATED ${e.created.id.take(8)}… ${e.created.title}"
+            is Tasks.TaskEvent.Event.Updated -> "[$at] UPDATED ${e.updated.id.take(8)}… ${e.updated.title}"
+            is Tasks.TaskEvent.Event.DeletedId -> "[$at] DELETED ${e.deletedId.take(8)}…"
+            else -> "[$at] <empty>"
         }
     }
 }

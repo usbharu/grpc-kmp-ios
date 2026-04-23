@@ -11,6 +11,7 @@ androidCompileSdk = "36"
 androidMinSdk = "24"
 androidxActivityCompose = "1.13.0"
 composeBom = "2025.10.01"
+kmpGrpc = "2.0.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -35,6 +36,7 @@ compose-uiToolingPreview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-uiTooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
+kmpGrpc-core = { module = "io.github.timortel:kmp-grpc-core", version.ref = "kmpGrpc" }
 
 [plugins]
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
@@ -46,3 +48,4 @@ androidLibrary = { id = "com.android.library", version.ref = "agp" }
 androidKmpLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kmpGrpc = { id = "io.github.timortel.kmpgrpc.plugin", version.ref = "kmpGrpc" }

@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.usbharu.myapplication.client.TasksViewModel
 import dev.usbharu.myapplication.client.TaskLabels
-import dev.usbharu.myapplication.tasks.Priority
-import dev.usbharu.myapplication.tasks.Status
+import dev.usbharu.myapplication.tasks.Tasks.Priority
+import dev.usbharu.myapplication.tasks.Tasks.Status
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
@@ -205,8 +205,8 @@ fun TasksScreen() {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(TaskLabels.summary(task), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(task.id.take(8) + "…", fontSize = 11.sp, color = Color.Gray)
-                        if (task.tags.isNotEmpty()) {
-                            Text("tags: ${task.tags.joinToString()}", fontSize = 11.sp, color = Color.Gray)
+                        if (task.tagsList.isNotEmpty()) {
+                            Text("tags: ${task.tagsList.joinToString()}", fontSize = 11.sp, color = Color.Gray)
                         }
                     }
                     OutlinedButton(onClick = { viewModel.deleteTask(task.id) }) {

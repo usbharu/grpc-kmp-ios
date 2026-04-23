@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.ktor)
+    alias(libs.plugins.kotlinxRpc)
     application
 }
 
@@ -18,14 +19,19 @@ application {
 }
 
 dependencies {
-    implementation(projects.shared)
     implementation(libs.logback)
     implementation(libs.ktor.serverCore)
     implementation(libs.ktor.serverNetty)
     implementation(libs.kotlinx.coroutinesCore)
+    implementation(libs.kotlinxRpc.grpcCore)
+    implementation(libs.kotlinxRpc.protobufCore)
     implementation(libs.kotlinxRpc.grpcKtorServer)
     implementation(libs.kotlinxRpc.grpcServer)
     implementation(libs.grpc.netty)
     testImplementation(libs.ktor.serverTestHost)
     testImplementation(libs.kotlin.testJunit)
+}
+
+rpc {
+    protoc()
 }

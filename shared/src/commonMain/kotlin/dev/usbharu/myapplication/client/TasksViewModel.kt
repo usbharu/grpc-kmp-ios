@@ -1,9 +1,6 @@
 package dev.usbharu.myapplication.client
 
-import dev.usbharu.myapplication.tasks.Priority
-import dev.usbharu.myapplication.tasks.Status
-import dev.usbharu.myapplication.tasks.Task
-import dev.usbharu.myapplication.tasks.TaskEvent
+import dev.usbharu.myapplication.tasks.Tasks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,11 +15,11 @@ import kotlinx.coroutines.launch
 
 data class TasksUiState(
     val isLoading: Boolean = false,
-    val tasks: List<Task> = emptyList(),
-    val lastTask: Task? = null,
+    val tasks: List<Tasks.Task> = emptyList(),
+    val lastTask: Tasks.Task? = null,
     val lastMessage: String = "Ready.",
     val lastError: String? = null,
-    val events: List<TaskEvent> = emptyList(),
+    val events: List<Tasks.TaskEvent> = emptyList(),
     val isWatching: Boolean = false,
 )
 
@@ -65,17 +62,17 @@ class TasksViewModel(
             creationCounter += 1
             val created = client.createTask(
                 title = "Sample task #$creationCounter",
-                description = "Created from iOS client",
+                description = "Created from kmp-grpc client",
                 priority = listOf(
-                    Priority.PRIORITY_LOW,
-                    Priority.PRIORITY_MEDIUM,
-                    Priority.PRIORITY_HIGH,
-                    Priority.PRIORITY_URGENT,
+                    Tasks.Priority.PriorityLow,
+                    Tasks.Priority.PriorityMedium,
+                    Tasks.Priority.PriorityHigh,
+                    Tasks.Priority.PriorityUrgent,
                 )[creationCounter % 4],
-                tags = listOf("ios", "sample", "round$creationCounter"),
-                labels = mapOf("origin" to "ios-app", "round" to creationCounter.toString()),
-                assigneeUserId = "ios-user",
-                assigneeDisplayName = "iOS User",
+                tags = listOf("shared", "sample", "round$creationCounter"),
+                labels = mapOf("origin" to "kmp-grpc", "round" to creationCounter.toString()),
+                assigneeUserId = "shared-user",
+                assigneeDisplayName = "Shared User",
             )
             val tasks = client.listTasks()
             update {
@@ -95,7 +92,7 @@ class TasksViewModel(
         }
     }
 
-    fun updateStatus(id: String, status: Status) {
+    fun updateStatus(id: String, status: Tasks.Status) {
         launchAction("updateStatus") {
             val updated = client.updateStatus(id, status)
             val refreshed = client.listTasks()
@@ -103,13 +100,13 @@ class TasksViewModel(
                 it.copy(
                     lastTask = updated,
                     tasks = refreshed,
-                    lastMessage = "Status → ${status.label()}",
+                    lastMessage = "Status → ${TaskLabels.label(status)}",
                 )
             }
         }
     }
 
-    fun updatePriority(id: String, priority: Priority) {
+    fun updatePriority(id: String, priority: Tasks.Priority) {
         launchAction("updatePriority") {
             val updated = client.updatePriority(id, priority)
             val refreshed = client.listTasks()
@@ -117,7 +114,7 @@ class TasksViewModel(
                 it.copy(
                     lastTask = updated,
                     tasks = refreshed,
-                    lastMessage = "Priority → ${priority.label()}",
+                    lastMessage = "Priority → ${TaskLabels.label(priority)}",
                 )
             }
         }
@@ -128,11 +125,7 @@ class TasksViewModel(
             val updated = client.updateTitle(id, newTitle)
             val refreshed = client.listTasks()
             update {
-                it.copy(
-                    lastTask = updated,
-                    tasks = refreshed,
-                    lastMessage = "Title updated",
-                )
+                it.copy(lastTask = updated, tasks = refreshed, lastMessage = "Title updated")
             }
         }
     }
@@ -165,17 +158,17 @@ class TasksViewModel(
         }
     }
 
-    fun listByStatus(status: Status) {
+    fun listByStatus(status: Tasks.Status) {
         launchAction("listByStatus") {
             val tasks = client.listTasks(ListFilter.ByStatus(status))
-            update { it.copy(tasks = tasks, lastMessage = "Filter status=${status.label()} → ${tasks.size}") }
+            update { it.copy(tasks = tasks, lastMessage = "Filter status=${TaskLabels.label(status)} → ${tasks.size}") }
         }
     }
 
-    fun listByPriority(priority: Priority) {
+    fun listByPriority(priority: Tasks.Priority) {
         launchAction("listByPriority") {
             val tasks = client.listTasks(ListFilter.ByPriority(priority))
-            update { it.copy(tasks = tasks, lastMessage = "Filter priority=${priority.label()} → ${tasks.size}") }
+            update { it.copy(tasks = tasks, lastMessage = "Filter priority=${TaskLabels.label(priority)} → ${tasks.size}") }
         }
     }
 
@@ -192,7 +185,7 @@ class TasksViewModel(
                 TaskDraft(
                     title = "Bulk #$i",
                     description = "Bulk-created",
-                    priority = Priority.PRIORITY_LOW,
+                    priority = Tasks.Priority.PriorityLow,
                     tags = listOf("bulk"),
                 )
             }
@@ -234,8 +227,10 @@ class TasksViewModel(
 
     fun shutdown() {
         watchJob?.cancel()
-        scope.cancel()
-        client.close()
+        scope.launch {
+            client.close()
+            scope.cancel()
+        }
     }
 
     private fun launchAction(name: String, block: suspend () -> Unit) {
@@ -254,22 +249,4 @@ class TasksViewModel(
 
 class Cancellable(private val onCancel: () -> Unit) {
     fun cancel() = onCancel()
-}
-
-private fun Priority.label(): String = when (this) {
-    Priority.PRIORITY_UNSPECIFIED -> "UNSPECIFIED"
-    Priority.PRIORITY_LOW -> "LOW"
-    Priority.PRIORITY_MEDIUM -> "MEDIUM"
-    Priority.PRIORITY_HIGH -> "HIGH"
-    Priority.PRIORITY_URGENT -> "URGENT"
-    is Priority.UNRECOGNIZED -> "UNRECOGNIZED(${number})"
-}
-
-private fun Status.label(): String = when (this) {
-    Status.STATUS_UNSPECIFIED -> "UNSPECIFIED"
-    Status.STATUS_TODO -> "TODO"
-    Status.STATUS_IN_PROGRESS -> "IN_PROGRESS"
-    Status.STATUS_DONE -> "DONE"
-    Status.STATUS_ARCHIVED -> "ARCHIVED"
-    is Status.UNRECOGNIZED -> "UNRECOGNIZED(${number})"
 }
