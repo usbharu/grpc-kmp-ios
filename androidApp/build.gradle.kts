@@ -1,6 +1,9 @@
+import com.google.protobuf.gradle.id
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.protobuf)
 }
 
 android {
@@ -47,6 +50,28 @@ configurations.all {
     exclude(group = "com.google.protobuf", module = "protobuf-javalite")
 }
 
+protobuf {
+    protoc {
+        artifact = libs.protoc.get().toString()
+    }
+    plugins {
+        id("grpc") { artifact = libs.protocGenGrpcJava.get().toString() }
+        id("grpckt") { artifact = libs.protocGenGrpcKotlin.get().toString() + ":jdk8@jar" }
+    }
+    generateProtoTasks {
+        all().forEach { task ->
+            task.plugins {
+                id("grpc")
+                id("grpckt")
+            }
+            task.builtins {
+                id("java")
+                id("kotlin")
+            }
+        }
+    }
+}
+
 dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activityCompose)
@@ -56,4 +81,11 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.foundation)
     debugImplementation(libs.compose.uiTooling)
+
+    implementation(libs.kotlinx.coroutinesCore)
+    implementation(libs.protobuf.kotlin)
+    implementation(libs.grpc.stub)
+    implementation(libs.grpc.protobuf)
+    implementation(libs.grpc.kotlinStub)
+    implementation(libs.grpc.okhttp)
 }

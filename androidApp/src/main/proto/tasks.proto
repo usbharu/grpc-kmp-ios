@@ -1,0 +1,109 @@
+syntax = "proto3";
+package dev.usbharu.myapplication.tasks;
+
+option java_package = "dev.usbharu.myapplication.grpc.tasks";
+option java_multiple_files = true;
+
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_LOW = 1;
+  PRIORITY_MEDIUM = 2;
+  PRIORITY_HIGH = 3;
+  PRIORITY_URGENT = 4;
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_TODO = 1;
+  STATUS_IN_PROGRESS = 2;
+  STATUS_DONE = 3;
+  STATUS_ARCHIVED = 4;
+}
+
+message Task {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  Priority priority = 4;
+  Status status = 5;
+  repeated string tags = 6;
+  map<string, string> labels = 7;
+  int64 created_at_millis = 8;
+  int64 updated_at_millis = 9;
+  Assignee assignee = 10;
+
+  message Assignee {
+    string user_id = 1;
+    string display_name = 2;
+  }
+}
+
+message CreateTaskRequest {
+  string title = 1;
+  string description = 2;
+  Priority priority = 3;
+  repeated string tags = 4;
+  map<string, string> labels = 5;
+  Task.Assignee assignee = 6;
+}
+
+message GetTaskRequest {
+  string id = 1;
+}
+
+message DeleteTaskRequest {
+  string id = 1;
+}
+
+message DeleteTaskResponse {
+  bool success = 1;
+}
+
+message TagsUpdate {
+  repeated string tags = 1;
+}
+
+message UpdateTaskRequest {
+  string id = 1;
+  oneof update {
+    Status new_status = 2;
+    Priority new_priority = 3;
+    string new_title = 4;
+    TagsUpdate new_tags = 5;
+  }
+}
+
+message ListTasksRequest {
+  oneof filter {
+    Status by_status = 1;
+    Priority by_priority = 2;
+    string by_tag = 3;
+  }
+  int32 limit = 10;
+}
+
+message WatchEventsRequest {}
+
+message TaskEvent {
+  int64 at_millis = 1;
+  oneof event {
+    Task created = 2;
+    Task updated = 3;
+    string deleted_id = 4;
+  }
+}
+
+message BulkCreateResponse {
+  int32 created_count = 1;
+  repeated string ids = 2;
+}
+
+service TaskService {
+  rpc CreateTask(CreateTaskRequest) returns (Task);
+  rpc GetTask(GetTaskRequest) returns (Task);
+  rpc UpdateTask(UpdateTaskRequest) returns (Task);
+  rpc DeleteTask(DeleteTaskRequest) returns (DeleteTaskResponse);
+  rpc ListTasks(ListTasksRequest) returns (stream Task);
+  rpc WatchEvents(WatchEventsRequest) returns (stream TaskEvent);
+  rpc BulkCreate(stream CreateTaskRequest) returns (BulkCreateResponse);
+}

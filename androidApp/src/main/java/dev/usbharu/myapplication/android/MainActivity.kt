@@ -12,15 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,7 +26,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -44,10 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.usbharu.myapplication.client.TasksViewModel
-import dev.usbharu.myapplication.client.TaskLabels
-import dev.usbharu.myapplication.tasks.Priority
-import dev.usbharu.myapplication.tasks.Status
+import dev.usbharu.myapplication.android.grpc.AndroidTasksViewModel
+import dev.usbharu.myapplication.grpc.tasks.Priority
+import dev.usbharu.myapplication.grpc.tasks.Status
 import kotlin.random.Random
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +59,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val priorities = listOf(
+    Priority.PRIORITY_LOW,
+    Priority.PRIORITY_MEDIUM,
+    Priority.PRIORITY_HIGH,
+    Priority.PRIORITY_URGENT,
+)
+
+private val statuses = listOf(
+    Status.STATUS_TODO,
+    Status.STATUS_IN_PROGRESS,
+    Status.STATUS_DONE,
+    Status.STATUS_ARCHIVED,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen() {
@@ -71,7 +81,7 @@ fun TasksScreen() {
     var generation by rememberSaveable { mutableStateOf(0) }
 
     val viewModel = remember(generation) {
-        TasksViewModel(host = host, port = port.toIntOrNull() ?: 9090)
+        AndroidTasksViewModel(host = host, port = port.toIntOrNull() ?: 9090)
     }
     val state by viewModel.state.collectAsState()
 
@@ -80,7 +90,7 @@ fun TasksScreen() {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("gRPC Tasks") }) }
+        topBar = { TopAppBar(title = { Text("gRPC Tasks (grpc-kotlin)") }) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -121,62 +131,64 @@ fun TasksScreen() {
 
             SectionHeader("Unary")
             FlowRow {
-                TextButton("CreateTask") { viewModel.createSampleTask() }
-                TextButton("GetTask(last)", enabled = state.lastTask != null) {
+                TextBtn("CreateTask") { viewModel.createSampleTask() }
+                TextBtn("GetTask(last)", enabled = state.lastTask != null) {
                     state.lastTask?.id?.let { viewModel.getTask(it) }
                 }
-                TextButton("DeleteTask(last)", enabled = state.lastTask != null) {
+                TextBtn("DeleteTask(last)", enabled = state.lastTask != null) {
                     state.lastTask?.id?.let { viewModel.deleteTask(it) }
                 }
-                TextButton("BulkCreate x3") { viewModel.bulkCreateSamples(3) }
+                TextBtn("BulkCreate x3") { viewModel.bulkCreateSamples(3) }
             }
 
             if (state.lastTask != null) {
                 SectionHeader("Update last task")
                 LabelRow("Status")
                 FlowRow {
-                    TaskLabels.statuses.forEach { s ->
-                        TextButton(TaskLabels.label(s)) {
+                    statuses.forEach { s ->
+                        TextBtn(AndroidTasksViewModel.labelOf(s)) {
                             state.lastTask?.id?.let { viewModel.updateStatus(it, s) }
                         }
                     }
                 }
                 LabelRow("Priority")
                 FlowRow {
-                    TaskLabels.priorities.forEach { p ->
-                        TextButton(TaskLabels.label(p)) {
+                    priorities.forEach { p ->
+                        TextBtn(AndroidTasksViewModel.labelOf(p)) {
                             state.lastTask?.id?.let { viewModel.updatePriority(it, p) }
                         }
                     }
                 }
                 FlowRow {
-                    TextButton("Title → Renamed") {
-                        state.lastTask?.id?.let { viewModel.updateTitle(it, "Renamed ${Random.nextInt(10, 100)}") }
+                    TextBtn("Title → Renamed") {
+                        state.lastTask?.id?.let {
+                            viewModel.updateTitle(it, "Renamed ${Random.nextInt(10, 100)}")
+                        }
                     }
-                    TextButton("Tags → android,edited") {
+                    TextBtn("Tags → android,edited") {
                         state.lastTask?.id?.let { viewModel.updateTags(it, listOf("android", "edited")) }
                     }
                 }
             }
 
             SectionHeader("ListTasks (server streaming)")
-            TextButton("Refresh (no filter)") { viewModel.refresh() }
+            TextBtn("Refresh (no filter)") { viewModel.refresh() }
             LabelRow("by status")
             FlowRow {
-                TaskLabels.statuses.forEach { s ->
-                    TextButton(TaskLabels.label(s)) { viewModel.listByStatus(s) }
+                statuses.forEach { s ->
+                    TextBtn(AndroidTasksViewModel.labelOf(s)) { viewModel.listByStatus(s) }
                 }
             }
             LabelRow("by priority")
             FlowRow {
-                TaskLabels.priorities.forEach { p ->
-                    TextButton(TaskLabels.label(p)) { viewModel.listByPriority(p) }
+                priorities.forEach { p ->
+                    TextBtn(AndroidTasksViewModel.labelOf(p)) { viewModel.listByPriority(p) }
                 }
             }
             FlowRow {
-                TextButton("tag=android") { viewModel.listByTag("android") }
-                TextButton("tag=bulk") { viewModel.listByTag("bulk") }
-                TextButton("tag=sample") { viewModel.listByTag("sample") }
+                TextBtn("tag=android") { viewModel.listByTag("android") }
+                TextBtn("tag=bulk") { viewModel.listByTag("bulk") }
+                TextBtn("tag=sample") { viewModel.listByTag("sample") }
             }
 
             SectionHeader("WatchEvents (server streaming)")
@@ -203,10 +215,10 @@ fun TasksScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(TaskLabels.summary(task), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(AndroidTasksViewModel.summary(task), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(task.id.take(8) + "…", fontSize = 11.sp, color = Color.Gray)
-                        if (task.tags.isNotEmpty()) {
-                            Text("tags: ${task.tags.joinToString()}", fontSize = 11.sp, color = Color.Gray)
+                        if (task.tagsList.isNotEmpty()) {
+                            Text("tags: ${task.tagsList.joinToString()}", fontSize = 11.sp, color = Color.Gray)
                         }
                     }
                     OutlinedButton(onClick = { viewModel.deleteTask(task.id) }) {
@@ -221,7 +233,7 @@ fun TasksScreen() {
                 Text("No events. Start watching and mutate something.", color = Color.Gray, fontSize = 13.sp)
             }
             state.events.forEach { ev ->
-                Text(TaskLabels.summary(ev), fontSize = 11.sp)
+                Text(AndroidTasksViewModel.summary(ev), fontSize = 11.sp)
             }
             Spacer(Modifier.padding(8.dp))
         }
@@ -239,17 +251,12 @@ private fun LabelRow(text: String) {
 }
 
 @Composable
-private fun TextButton(
-    label: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
+private fun TextBtn(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, enabled = enabled) { Text(label, fontSize = 13.sp) }
 }
 
 @Composable
 private fun FlowRow(content: @Composable () -> Unit) {
-    // Simple horizontal wrap by letting items overflow if needed; for "casual UI" this is fine.
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
