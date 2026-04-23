@@ -1,103 +1,31 @@
 import SwiftUI
-import Shared
 
-// MARK: - ViewModel wrapper
-
-final class TasksViewModelWrapper: ObservableObject {
-    @Published var state: TasksUiState
-    @Published var host: String = "127.0.0.1"
-    @Published var port: String = "9090"
-
-    private var viewModel: TasksViewModel
-    private var cancellable: Cancellable?
-
-    init() {
-        let vm = TasksViewModel(host: "127.0.0.1", port: 9090)
-        self.viewModel = vm
-        self.state = vm.currentState()
-        self.cancellable = vm.observe { [weak self] next in
-            DispatchQueue.main.async { self?.state = next }
-        }
-    }
-
-    func reconnect() {
-        cancellable?.cancel()
-        viewModel.shutdown()
-        let newPort = Int32(port) ?? 9090
-        let vm = TasksViewModel(host: host, port: newPort)
-        self.viewModel = vm
-        self.state = vm.currentState()
-        self.cancellable = vm.observe { [weak self] next in
-            DispatchQueue.main.async { self?.state = next }
-        }
-    }
-
-    // MARK: RPC actions
-    func refresh() { viewModel.refresh() }
-    func createSampleTask() { viewModel.createSampleTask() }
-    func getLastTask() {
-        guard let id = state.lastTask?.id else { return }
-        viewModel.getTask(id: id)
-    }
-    func updateStatus(_ status: Status) {
-        guard let id = state.lastTask?.id else { return }
-        viewModel.updateStatus(id: id, status: status)
-    }
-    func updatePriority(_ priority: Priority) {
-        guard let id = state.lastTask?.id else { return }
-        viewModel.updatePriority(id: id, priority: priority)
-    }
-    func updateTitle(_ title: String) {
-        guard let id = state.lastTask?.id else { return }
-        viewModel.updateTitle(id: id, newTitle: title)
-    }
-    func updateTags(_ tags: [String]) {
-        guard let id = state.lastTask?.id else { return }
-        viewModel.updateTags(id: id, tags: tags)
-    }
-    func deleteTask(_ id: String) { viewModel.deleteTask(id: id) }
-    func listByStatus(_ status: Status) { viewModel.listByStatus(status: status) }
-    func listByPriority(_ priority: Priority) { viewModel.listByPriority(priority: priority) }
-    func listByTag(_ tag: String) { viewModel.listByTag(tag: tag) }
-    func bulkCreate() { viewModel.bulkCreateSamples(count: 3) }
-    func toggleWatching() { viewModel.toggleWatching() }
-    func clearError() { viewModel.clearError() }
-
-    deinit {
-        cancellable?.cancel()
-        viewModel.shutdown()
-    }
-}
-
-// MARK: - UI
+private let priorities: [PbPriority] = [.low, .medium, .high, .urgent]
+private let statuses: [PbStatus] = [.todo, .inProgress, .done, .archived]
 
 struct ContentView: View {
-    @StateObject private var vm = TasksViewModelWrapper()
+    @StateObject private var vm = GrpcTasksViewModel()
 
     var body: some View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    connectionSection
-                    statusSection
-                    unaryActionsSection
-                    if vm.state.lastTask != nil {
-                        editLastTaskSection
-                    }
-                    filterSection
-                    streamingSection
-                    tasksListSection
-                    eventsSection
+                    connection
+                    status
+                    unary
+                    if vm.state.lastTask != nil { updateLast }
+                    filter
+                    streaming
+                    tasksList
+                    events
                 }
                 .padding()
             }
-            .navigationTitle("gRPC Tasks")
+            .navigationTitle("gRPC Tasks (grpc-swift)")
         }
     }
 
-    // MARK: Sections
-
-    private var connectionSection: some View {
+    private var connection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Server").font(.headline)
             HStack {
@@ -115,7 +43,7 @@ struct ContentView: View {
         }
     }
 
-    private var statusSection: some View {
+    private var status: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(vm.state.isLoading ? "⏳ loading…" : "✅ idle").font(.caption)
@@ -127,11 +55,11 @@ struct ContentView: View {
                 HStack {
                     Text("⚠️ \(err)").foregroundColor(.red).font(.footnote)
                     Spacer()
-                    Button("clear", action: vm.clearError).font(.footnote)
+                    Button("clear") { vm.clearError() }.font(.footnote)
                 }
             }
             if let t = vm.state.lastTask {
-                Text("🎯 selected: \(t.title) (\(String(t.id.prefix(8)))…)")
+                Text("🎯 selected: \(t.title) (\(t.id.prefix(8))…)")
                     .font(.footnote).foregroundColor(.blue)
             }
         }
@@ -140,87 +68,70 @@ struct ContentView: View {
         .cornerRadius(8)
     }
 
-    private var unaryActionsSection: some View {
+    private var unary: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Unary").font(.headline)
-            HStack {
+            wrappedButtons {
                 Button("CreateTask") { vm.createSampleTask() }
-                Button("GetTask(last)") { vm.getLastTask() }.disabled(vm.state.lastTask == nil)
-                Button("DeleteTask(last)") {
-                    if let id = vm.state.lastTask?.id { vm.deleteTask(id) }
-                }.disabled(vm.state.lastTask == nil)
+                Button("GetTask(last)") { vm.getLast() }.disabled(vm.state.lastTask == nil)
+                Button("DeleteTask(last)") { vm.deleteLast() }.disabled(vm.state.lastTask == nil)
                 Button("BulkCreate x3") { vm.bulkCreate() }
             }
-            .buttonStyle(.bordered)
         }
     }
 
-    private var editLastTaskSection: some View {
+    private var updateLast: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Update last task").font(.headline)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Status").font(.caption)
-                HStack {
-                    ForEach(Array(TaskLabels.shared.statuses), id: \.self) { s in
-                        Button(TaskLabels.shared.label(status: s)) { vm.updateStatus(s) }
-                    }
-                }.buttonStyle(.bordered)
+            labeled("Status") {
+                ForEach(statuses, id: \.self) { s in
+                    Button(GrpcTasksViewModel.label(s)) { vm.updateStatus(s) }
+                }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Priority").font(.caption)
-                HStack {
-                    ForEach(Array(TaskLabels.shared.priorities), id: \.self) { p in
-                        Button(TaskLabels.shared.label(priority: p)) { vm.updatePriority(p) }
-                    }
-                }.buttonStyle(.bordered)
+            labeled("Priority") {
+                ForEach(priorities, id: \.self) { p in
+                    Button(GrpcTasksViewModel.label(p)) { vm.updatePriority(p) }
+                }
             }
-            HStack {
+            wrappedButtons {
                 Button("Title → Renamed") { vm.updateTitle("Renamed \(Int.random(in: 10...99))") }
                 Button("Tags → ios,edited") { vm.updateTags(["ios", "edited"]) }
-            }.buttonStyle(.bordered)
+            }
         }
     }
 
-    private var filterSection: some View {
+    private var filter: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("ListTasks (server streaming)").font(.headline)
             Button("Refresh (no filter)") { vm.refresh() }.buttonStyle(.bordered)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("by status").font(.caption)
-                HStack {
-                    ForEach(Array(TaskLabels.shared.statuses), id: \.self) { s in
-                        Button(TaskLabels.shared.label(status: s)) { vm.listByStatus(s) }
-                    }
-                }.buttonStyle(.bordered)
+            labeled("by status") {
+                ForEach(statuses, id: \.self) { s in
+                    Button(GrpcTasksViewModel.label(s)) { vm.listByStatus(s) }
+                }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("by priority").font(.caption)
-                HStack {
-                    ForEach(Array(TaskLabels.shared.priorities), id: \.self) { p in
-                        Button(TaskLabels.shared.label(priority: p)) { vm.listByPriority(p) }
-                    }
-                }.buttonStyle(.bordered)
+            labeled("by priority") {
+                ForEach(priorities, id: \.self) { p in
+                    Button(GrpcTasksViewModel.label(p)) { vm.listByPriority(p) }
+                }
             }
-            HStack {
+            wrappedButtons {
                 Button("tag=ios") { vm.listByTag("ios") }
                 Button("tag=bulk") { vm.listByTag("bulk") }
                 Button("tag=sample") { vm.listByTag("sample") }
-            }.buttonStyle(.bordered)
+            }
         }
     }
 
-    private var streamingSection: some View {
+    private var streaming: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("WatchEvents (server streaming)").font(.headline)
-            Button(vm.state.isWatching ? "Stop watching" : "Start watching") {
-                vm.toggleWatching()
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(vm.state.isWatching ? .red : .blue)
+            Button(vm.state.isWatching ? "Stop watching" : "Start watching") { vm.toggleWatching() }
+                .buttonStyle(.borderedProminent)
+                .tint(vm.state.isWatching ? .red : .blue)
         }
     }
 
-    private var tasksListSection: some View {
+    private var tasksList: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Tasks (\(vm.state.tasks.count))").font(.headline)
             if vm.state.tasks.isEmpty {
@@ -229,15 +140,15 @@ struct ContentView: View {
             ForEach(Array(vm.state.tasks.enumerated()), id: \.offset) { _, task in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(TaskLabels.shared.summary(task: task)).font(.subheadline)
-                        Text(String(task.id.prefix(8)) + "…").font(.caption2).foregroundColor(.secondary)
+                        Text(GrpcTasksViewModel.summary(task)).font(.subheadline)
+                        Text(task.id.prefix(8) + "…").font(.caption2).foregroundColor(.secondary)
                         if !task.tags.isEmpty {
                             Text("tags: \(task.tags.joined(separator: ", "))")
                                 .font(.caption2).foregroundColor(.secondary)
                         }
                     }
                     Spacer()
-                    Button("delete") { vm.deleteTask(task.id) }
+                    Button("delete") { vm.delete(id: task.id) }
                         .font(.caption).foregroundColor(.red)
                 }
                 .padding(6)
@@ -247,24 +158,34 @@ struct ContentView: View {
         }
     }
 
-    private var eventsSection: some View {
+    private var events: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Events (\(vm.state.events.count))").font(.headline)
             if vm.state.events.isEmpty {
-                Text("No events. Start watching and then mutate something.")
+                Text("No events. Start watching and mutate something.")
                     .font(.footnote).foregroundColor(.secondary)
             }
             ForEach(Array(vm.state.events.enumerated()), id: \.offset) { _, ev in
-                Text(TaskLabels.shared.summary(event: ev))
-                    .font(.caption)
+                Text(GrpcTasksViewModel.summary(ev)).font(.caption)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
+
+    @ViewBuilder
+    private func labeled<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption)
+            wrappedButtons { content() }
+        }
+    }
+
+    @ViewBuilder
+    private func wrappedButtons<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack { content() }.buttonStyle(.bordered)
+    }
 }
 
 struct ContentView_Previews: PreviewProvider {
-    static var previews: some View {
-        ContentView()
-    }
+    static var previews: some View { ContentView() }
 }
